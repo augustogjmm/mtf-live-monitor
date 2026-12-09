@@ -2,13 +2,13 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const ORIGIN='https://mtf-monitor.vercel.app';
+const ORIGIN='https://mtf-live-monitor.pages.dev';
 async function verify(fetcher=fetch) {
   const checks=[];
   async function read(route,json=true){
     const response=await fetcher(ORIGIN+route,{redirect:'error',signal:AbortSignal.timeout(20000)});
     assert.equal(response.status,200,route+' must return HTTP 200');
-    checks.push({route,status:response.status,cache:response.headers?.get('x-vercel-cache')??null});
+    checks.push({route,status:response.status,cache:response.headers?.get('cf-cache-status')??null});
     return json?response.json():response.text();
   }
   const health=await read('/api/data?op=health');

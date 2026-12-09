@@ -2,11 +2,11 @@
 
 > **Proyecto personal de ingeniería:** integración de APIs financieras, operación cloud, persistencia, controles de frescura de información, validación de estrategias y pruebas automatizadas. Se presenta como caso técnico de diseño de servicios, no como evidencia de rentabilidad ni disponibilidad garantizada.
 
-**[Portfolio ejecutivo](https://github.com/augustogjmm/Radar/blob/main/PORTFOLIO.md)** · **[Demostración](https://mtf-monitor.vercel.app)** · **[Decisiones de migración Cloudflare](docs/CLOUDFLARE_MIGRATION.md)**
+**[Portfolio ejecutivo](https://github.com/augustogjmm/Radar/blob/main/PORTFOLIO.md)** · **[Demostración](https://mtf-live-monitor.pages.dev)** · **[Decisiones de migración Cloudflare](docs/CLOUDFLARE_MIGRATION.md)**
 
 ### Decisiones técnicas que documenta
 
-- Separación de interfaz y API desplegadas en Vercel respecto del backend basado en Cloudflare Workers y Durable Objects con SQLite.
+- Separación de la interfaz y API de lectura en Cloudflare Pages respecto del backend existente de Cloudflare Workers y Durable Objects con SQLite.
 - Migración documentada para controlar consumo, persistencia, continuidad y cuotas de servicios.
 - Pruebas de consistencia, manejo de datos vencidos, protección ante señales retrospectivas y validación con evidencia reproducible.
 - Descripción explícita de funcionalidades disponibles y limitaciones operativas.
@@ -47,7 +47,7 @@ Si el entorno ya tiene Chromium, usar
 
 El servidor de desarrollo usa el proxy HTTP/HTTPS del entorno mediante el
 soporte nativo de Node 24, conservando la verificación TLS. Escucha en 127.0.0.1:3000. Se puede cambiar el puerto
-con PORT. Sirve la interfaz y adapta la API original de Vercel; no ejecuta los
+con PORT. Sirve la interfaz y adapta la API de lectura compartida; no ejecuta los
 motores ni los cron de Supabase. La comprobación local
 `GET /api/data?op=health` debe devolver `ok: true` y el build
 `MTF-MONITOR-FORWARD-SAFETY`. Ese endpoint comprueba la aplicación, no la
@@ -131,7 +131,7 @@ operaciones cerradas, las métricas quedan nulas y el estado es
 ## Comprobación del despliegue
 
 `npm run validate:deployment -- artifacts/production-check.json` comprueba
-la aplicación publicada en https://mtf-monitor.vercel.app: versión de frontend,
+la aplicación publicada en https://mtf-live-monitor.pages.dev: versión de frontend,
 API, los tres mercados, estadísticas y salud. Sólo realiza lecturas.
 También puede ejecutarse desde GitHub Actions mediante el workflow manual
 **MTF production read-only check**. Guarda un informe sin credenciales.
