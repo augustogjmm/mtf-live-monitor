@@ -22,7 +22,7 @@ async function invoke(handler, url, method) {
 async function paperSnapshot() {
   try {
     const upstream = await fetch(KELTNER_SNAPSHOT,{
-      headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000),
+      headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000),
       cf:{cacheEverything:true,cacheTtlByStatus:{'200':30,'300-599':0}}
     });
     if (!upstream.ok) return failure('Paper snapshot unavailable',502);

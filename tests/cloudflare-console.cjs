@@ -32,7 +32,8 @@ async function test() {
  let requested='';
  const original=globalThis.fetch;
  try{
-  globalThis.fetch=async url=>{
+  globalThis.fetch=async (url,options)=>{
+   assert.equal(options.redirect,'manual');
    requested=String(url);
    return Response.json({mode:'SIMULATION',approvedForLive:false,automaticOrders:false,updatedAt:Date.now(),equity:10000});
   };

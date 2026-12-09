@@ -31,5 +31,8 @@ for(const name of fs.readdirSync(path.join(root,'docs/research'))) {
 fs.writeFileSync(path.join(out,'_routes.json'),JSON.stringify({
  version:1,include:['/api/*','/paper/keltner-h4.json','/admin/*','/rest/*','/_worker.js'],exclude:[]
 }));
-fs.writeFileSync(path.join(out,'_worker.js'),api+wrap('crypto-data','createCryptoHandler')+'\n'+template);
+fs.writeFileSync(path.join(out,'_worker.js'),api+wrap('crypto-data','createCryptoHandler','',source=>{
+ if(!source.includes("redirect:'error'"))throw Error('Crypto relay request changed; review redirect handling');
+ return source.replace("redirect:'error'","redirect:'manual'");
+})+'\n'+template);
 console.log('Cloudflare Pages build ready: '+out);
