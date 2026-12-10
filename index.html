@@ -1120,6 +1120,13 @@ html,body{height:100%;background:#030b14!important}
       <div class="operation-timeline" id="ccOpTimeline"></div>
     </article>
 
+    <details class="cc-info-note" id="ccGateQuotes">
+      <summary><strong>Cotizaciones Gate Spot · 20 pares USDT</strong></summary>
+      <p class="small">Solo precios de referencia. No reemplazan los datos de Binance ni activan señales del MTF.</p>
+      <p id="ccGateStatus" aria-live="polite">Abrí este panel para consultar la fuente.</p>
+      <div class="cc-table-wrap" id="ccGateTable" hidden><table class="cc-table"><thead><tr><th>Par</th><th>Último precio (USDT)</th></tr></thead><tbody id="ccGateBody"></tbody></table></div>
+    </details>
+
     <article class="cc-panel cc-radar reference-radar" id="ccRadar">
       <div class="cc-head">
         <h2><svg class="mtf-section-icon" aria-hidden="true"><use href="#mtf-icon-radar"></use></svg>RADAR DE ACTIVOS</h2>
@@ -2237,5 +2244,5 @@ if(!$('vm')){pollCryptoBackendCycle().catch(()=>{});pollZBackendCycle().catch(()
 
 if(!$('vm'))loadC();
 })();
-</script><script src="/command-center.js?v=6.3.3-backend-migration"></script><script src="/paper-monitor.js?v=1"></script></main><div style="padding:18px;text-align:center;font-size:13px"><a href="/docs/research/" style="color:#87baff">Ver el estudio de rentabilidad · 17/10/2026</a></div>
+</script><script src="/command-center.js?v=6.3.3-backend-migration-gate-quotes"></script><script src="/paper-monitor.js?v=1"></script></main><div style="padding:18px;text-align:center;font-size:13px"><a href="/docs/research/" style="color:#87baff">Ver el estudio de rentabilidad · 17/10/2026</a></div>
 </body></html>

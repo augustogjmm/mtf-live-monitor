@@ -264,7 +264,34 @@ function load(force){
  return Promise.allSettled(tasks).then(function(){renderAll()}).finally(function(){CC.busy=false})
 }
 function clock(){var n=new Date();if($('hdrTime'))$('hdrTime').textContent=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(n);if($('hdrDate'))$('hdrDate').textContent=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'}).format(n)}
+var gateBusy=false;
+async function refreshGateQuotes(){
+ var pane=$('ccGateQuotes'),status=$('ccGateStatus'),body=$('ccGateBody'),table=$('ccGateTable');
+ if(gateBusy||document.hidden||!pane?.open||!status||!body||!table)return;
+ gateBusy=true;
+ try{
+  var d=await json('/api/spot-quotes',10000);
+  if(!pane.open)return;
+  var updated=Date.parse(d.upstreamAt),elapsed=Date.now()-updated;
+  if(d.source!=='Gate Spot'||d.mode!=='quotes_only'||!Number.isFinite(updated)||elapsed>90000||elapsed< -5000||
+    !Array.isArray(d.quotes)||d.quotes.length!==20||
+    d.quotes.some(x=>!/^\w{1,16}$/.test(x.symbol)||!Number.isFinite(x.price)||x.price<=0))throw Error('unverified');
+  body.replaceChildren();
+  for(var q of d.quotes){
+   var tr=document.createElement('tr'),name=document.createElement('td'),price=document.createElement('td');
+   name.textContent=q.symbol+'/USDT';price.textContent=q.price.toLocaleString('es-AR',{maximumFractionDigits:8});
+   tr.append(name,price);body.append(tr);
+  }
+  status.textContent='Fuente consultada a las '+new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(updated)+' (Buenos Aires).';
+  table.hidden=false;
+ }catch{
+  body.replaceChildren();table.hidden=true;
+  status.textContent='No se pudieron verificar cotizaciones recientes. El panel no muestra valores anteriores como actuales.';
+ }finally{gateBusy=false;}
+}
 function bind(){
+ var quotes=$('ccGateQuotes');
+ if(quotes){quotes.addEventListener('toggle',refreshGateQuotes);document.addEventListener('visibilitychange',refreshGateQuotes);setInterval(refreshGateQuotes,30000);}
  var legacy={};['tc','tz','ts','th'].forEach(function(id){legacy[id]=$(id)&&$(id).onclick});var oldReload=$('reload')&&$('reload').onclick;
  function showCommand(){['vc','vz','vs','vh'].forEach(function(id){var e=$(id);if(e)e.classList.add('hide')});if($('vm'))$('vm').classList.remove('hide');if($('tm'))$('tm').classList.add('on');if($('ts'))$('ts').classList.remove('on');if($('tc'))$('tc').classList.toggle('on',CC.market==='CRYPTO');if($('tz'))$('tz').classList.toggle('on',CC.market!=='CRYPTO');load(false)}
  if($('tm'))$('tm').onclick=showCommand;

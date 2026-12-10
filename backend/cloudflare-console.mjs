@@ -1,4 +1,6 @@
 const PUBLIC_BACKEND = 'https://mtf-monitor-backend.augusto-garciajm.workers.dev';
+const GATE_QUOTE_ORIGIN='https://api.gateio.ws/api/v4/spot/tickers';
+const GATE_SYMBOLS='BTC ETH BNB XRP SOL TRX ZEC DOGE LINK ADA NEAR XLM BCH LTC UNI AVAX SUI HBAR QNT TAO'.split(' ');
 const KELTNER_SNAPSHOT = 'https://raw.githubusercontent.com/augustogjmm/mtf-live-monitor/main/paper/keltner-h4.json';
 
 function failure(error, status=400) {
@@ -17,6 +19,36 @@ async function invoke(handler, url, method) {
   };
   await handler({method,query:Object.fromEntries(url.searchParams)},res);
   return response || failure('No response',502);
+}
+
+async function gateQuoteSnapshot() {
+  try {
+    const r=await fetch(GATE_QUOTE_ORIGIN,{
+      headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(7500),
+      cf:{cacheEverything:true,cacheTtlByStatus:{'200':25,'300-599':0}}
+    });
+    const at=Date.parse(r.headers.get('date')||''), elapsed=Date.now()-at;
+    if(!r.ok||!Number.isFinite(at)||elapsed>90000||elapsed< -5000)
+      return failure('Cotizaciones Gate Spot no verificadas',502);
+    const content=await r.text();
+    if(content.length>2000000)return failure('Cotizaciones Gate Spot no verificadas',502);
+    const rows=JSON.parse(content);
+    if(!Array.isArray(rows))return failure('Cotizaciones Gate Spot no verificadas',502);
+    const pending=new Set(GATE_SYMBOLS.map(x=>x+'_USDT')), bySymbol=new Map();
+    for(const row of rows){
+      const symbol=row?.currency_pair;
+      if(!pending.has(symbol))continue;
+      const price=Number(row.last);
+      if(!Number.isFinite(price)||price<=0||bySymbol.has(symbol))
+        return failure('Cotizaciones Gate Spot no verificadas',502);
+      bySymbol.set(symbol,price);
+    }
+    if(bySymbol.size!==GATE_SYMBOLS.length)return failure('Cobertura incompleta de Gate Spot',502);
+    return Response.json({source:'Gate Spot',quoteCurrency:'USDT',mode:'quotes_only',
+      upstreamAt:new Date(at).toISOString(),
+      quotes:GATE_SYMBOLS.map(symbol=>({symbol,price:bySymbol.get(symbol+'_USDT')}))},
+      {headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
+  }catch{return failure('Cotizaciones Gate Spot no disponibles',502);}
 }
 
 async function paperSnapshot() {
@@ -56,6 +88,9 @@ export default {
         return failure('symbol inválido');
       }
       response = await invoke(createDataHandler(PUBLIC_BACKEND),url,'GET');
+    } else if (url.pathname === '/api/spot-quotes') {
+      if(url.search)return failure('La ruta no recibe parámetros');
+      response=await gateQuoteSnapshot();
     } else if (url.pathname === '/api/crypto-data') {
       response = await invoke(createCryptoHandler(),url,'GET');
     } else if (url.pathname === '/paper/keltner-h4.json') {

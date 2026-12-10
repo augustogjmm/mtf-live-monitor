@@ -31,6 +31,10 @@ const MIN_RR_TO_TP1=1.8; // reward to TP1 must cover at least 1.8x initial risk
 const STABLES=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","PYUSD","USDS","FRAX","USD1","USDD"]);
 const FALLBACK=["BTC","ETH","BNB","XRP","SOL","DOGE","ADA","TRX","AVAX","LINK","SUI","XLM","HBAR","BCH","LTC","DOT","UNI","AAVE","NEAR","APT"];
 const HOUR=3600000;
+const GATE_SHADOW=Deno.env.get("MTF_CRYPTO_SHADOW")==="gate-spot";
+const DETECTOR_MARKET=GATE_SHADOW?"crypto_gate_spot":"crypto";
+const STRUCTURE_MARKET=GATE_SHADOW?"crypto_gate_structure":"crypto_structure";
+const LIVE_MARKET=GATE_SHADOW?"crypto_gate_live":"crypto_live";
 
 type Bar={t:number;o:number;h:number;l:number;c:number;v:number;closeTime?:number};
 type OB={origin:number;confirm:number;originTime:number;confirmTime:number;top:number;bottom:number;avg:number};
@@ -133,6 +137,7 @@ function captureEvalReference(st:DetectorState,b:Bar){
   };
 }
 async function rebuild(sym:string){
+  if(GATE_SHADOW)throw new Error("Gate cohort seeds from a bounded recent series");
   const pair=sym+"USDT",st=emptyState();let start=0,pages=0,last=-1;
   while(pages<160){
     const rows=await klines(pair,"1h",1000,start);if(!rows.length)break;
@@ -145,12 +150,12 @@ async function rebuild(sym:string){
   }
   if(!st.processed)throw new Error("No history "+sym);
   const nowIso=iso();
-  const {error}=await sb.from("mtf_analyzer_state").upsert({market:"crypto",symbol:sym,timeframe:"1h",state:st,initialized_at:nowIso,updated_at:nowIso},{onConflict:"market,symbol,timeframe"});
+  const {error}=await sb.from("mtf_analyzer_state").upsert({market:DETECTOR_MARKET,symbol:sym,timeframe:"1h",state:st,initialized_at:nowIso,updated_at:nowIso},{onConflict:"market,symbol,timeframe"});
   if(error)throw error;
   return{symbol:sym,pages,processed:st.processed,bulls:st.bulls.length,bears:st.bears.length,lastOpen:st.lastOpen};
 }
 async function loadState(sym:string){
-  const {data,error}=await sb.from("mtf_analyzer_state").select("*").eq("market","crypto").eq("symbol",sym).eq("timeframe","1h").maybeSingle();
+  const {data,error}=await sb.from("mtf_analyzer_state").select("*").eq("market",DETECTOR_MARKET).eq("symbol",sym).eq("timeframe","1h").maybeSingle();
   if(error)throw error;return data||null;
 }
 async function catchup(sym:string,row:any){
@@ -161,7 +166,7 @@ async function catchup(sym:string,row:any){
     pages++;if(!rows.length||rows.length<1000||!advanced)break;start=(st.lastOpen??start)+HOUR;
   }
   if(JSON.stringify(st)!==JSON.stringify(row.state)){
-    const {error}=await sb.from("mtf_analyzer_state").update({state:st,updated_at:iso()}).eq("market","crypto").eq("symbol",sym).eq("timeframe","1h");if(error)throw error;
+    const {error}=await sb.from("mtf_analyzer_state").update({state:st,updated_at:iso()}).eq("market",DETECTOR_MARKET).eq("symbol",sym).eq("timeframe","1h");if(error)throw error;
   }
   return st;
 }
@@ -257,10 +262,35 @@ function tradePlan(direction:string,level:Level,snap:any,entry:number){
   return{stop,risk,rr,tp1:targets[0].point,tp2:targets[1]?.point??targets[0].point,
     tp3:targets[2]?.point??targets[targets.length-1].point,target_rank:targets[0].rank};
 }
+async function applyGateDetector(sym:string,row:any,h1:Bar[],now:number){
+  if(!GATE_SHADOW)throw new Error("Gate shadow is disabled");
+  const closed=h1.filter(x=>Number(x.closeTime)<now);
+  if(closed.length<210)throw new Error("insufficient closed Gate H1 history");
+  const st:DetectorState=row?clone(row.state):emptyState();
+  if(row&&(row.state?.provider!=="gate-spot"||!Number.isFinite(st.lastOpen)||
+    st.lastOpen!+HOUR<closed[0].t||st.lastOpen!>closed[closed.length-1].t))throw new Error("Gate detector history does not align");
+  let moved=false;
+  for(const b of closed){
+    if(st.lastOpen!=null&&b.t<=st.lastOpen)continue;
+    if(st.lastOpen!=null&&b.t!==st.lastOpen+HOUR)throw new Error("Gap in Gate detector history");
+    captureEvalReference(st,b);step(st,b);moved=true;
+  }
+  if(moved){
+    const stamp=iso(now);
+    const {error}=await sb.from("mtf_analyzer_state").upsert({market:DETECTOR_MARKET,symbol:sym,timeframe:"1h",
+      state:{...st,provider:"gate-spot"},initialized_at:row?.initialized_at||stamp,updated_at:stamp},{onConflict:"market,symbol,timeframe"});
+    if(error)throw error;
+  }
+  return st;
+}
 async function snapshotOne(sym:string){
-  const row=await loadState(sym);if(!row)return{symbol:sym,ready:false,reason:"detector_not_initialized"};
-  const st=await catchup(sym,row),pair=sym+"USDT",now=Date.now();
+  const row=await loadState(sym);
+  if(!row&&!GATE_SHADOW)return{symbol:sym,ready:false,reason:"detector_not_initialized"};
+  const pair=sym+"USDT";
+  let st:DetectorState|undefined=GATE_SHADOW?undefined:await catchup(sym,row);
   const [h1,h4,d1]=await Promise.all([klines(pair,"1h",1000),klines(pair,"4h",1000),klines(pair,"1d",1000)]);
+  const now=Date.now();
+  st??=await applyGateDetector(sym,row,h1,now);
   const live=h1[h1.length-1];if(!live)return{symbol:sym,ready:false,reason:"missing_live_1h"};
   const h1c=h1.filter(x=>(x.closeTime||0)<now),h4c=h4.filter(x=>(x.closeTime||0)<now),d1c=d1.filter(x=>(x.closeTime||0)<now),lastClosed=h1c[h1c.length-1];
   const ladder=ladderFromState(st,live.c),c1=context(h1c),c4=context(h4c),cd=context(d1c);
@@ -277,6 +307,7 @@ async function snapshotOne(sym:string){
     stops:{LONG:stopFor("LONG",ladder,c1.atr14),SHORT:stopFor("SHORT",ladder,c1.atr14)},generatedAt:iso()};
 }
 async function structure(){
+  if(GATE_SHADOW)throw new Error("Gate shadow requires a prevalidated universe");
   let base=await universe();
   const [{data:openRows,error:openErr},{data:prevStructure,error:prevStructErr}]=await Promise.all([
     sb.from("mtf_signals").select("symbol,strategy_version,status").in("strategy_version",[VERSION,"MACD-OB-v1.0"]).eq("market","crypto").eq("source","FORWARD").eq("status","OPEN"),
@@ -354,9 +385,10 @@ function confirmationSafety(snap:any,bar:Bar,now:number){
   return null;
 }
 async function live(createEntries=true){
+  if(GATE_SHADOW)createEntries=false;
   const [{data:st,error:stErr},{data:prevRow,error:prevErr}]=await Promise.all([
-    sb.from("mtf_state").select("*").eq("market","crypto_structure").maybeSingle(),
-    sb.from("mtf_state").select("*").eq("market","crypto_live").maybeSingle()
+    sb.from("mtf_state").select("*").eq("market",STRUCTURE_MARKET).maybeSingle(),
+    sb.from("mtf_state").select("*").eq("market",LIVE_MARKET).maybeSingle()
   ]);
   if(stErr)throw stErr;if(prevErr)throw prevErr;
   const snaps:any[]=st?.meta?.snapshot||[];if(!snaps.length)return{ready:false,reason:"missing_structure_snapshot"};
@@ -364,7 +396,7 @@ async function live(createEntries=true){
   let hourlyConfirmation:any=prevRow?.meta?.hourlyConfirmation||null;
   const prices=await currentPrices(),liveStates:any[]=[],created:any[]=[],
         funnel:any={assets:snaps.length,ready:0,data_errors:0,near_or_zone:0,context_allowed:0,structure_allowed:0,momentum_allowed:0,eligible_current:0,confirmation_bars_checked:0,confirmation_blocks:{},rejection_hits:0,rr_pass:0,entries:0};
-  const {data:currentOpenRows,error:currentOpenErr}=await sb.from("mtf_signals").select("*")
+  const {data:currentOpenRows,error:currentOpenErr}=GATE_SHADOW?{data:[],error:null}:await sb.from("mtf_signals").select("*")
     .in("strategy_version",[VERSION,"MACD-OB-v1.0"]).eq("market","crypto").eq("source","FORWARD").eq("status","OPEN").order("signal_time");
   if(currentOpenErr)throw currentOpenErr;
   const openBySymbol=new Map<string,any[]>();
@@ -376,7 +408,11 @@ async function live(createEntries=true){
       continue;
     }
     funnel.ready++;
-    const price=prices.get(pair)??n(snap0.price),legacy:any[]=[];let opens=[...(openBySymbol.get(sym)||[])];
+    const marketPrice=prices.get(pair);
+    if(GATE_SHADOW&&!(Number(marketPrice)>0)){
+      funnel.data_errors++;liveStates.push({symbol:sym,state:"DATA_ERROR",reason:"missing_gate_spot_quote",updated_at:iso()});continue;
+    }
+    const price=marketPrice??n(snap0.price),legacy:any[]=[];let opens=[...(openBySymbol.get(sym)||[])];
     const prox0={below:(snap0.ladder?.below||[]).map(levelFromPublic),above:(snap0.ladder?.above||[]).map(levelFromPublic)};
     const prox=proximity(prox0,price,n(snap0.context?.atr14),false),
           nearestDir=String(prox?.nearest?.direction||""),currentGate=nearestDir?(snap0?.eligibility?.[nearestDir]||directionEligibility(nearestDir,snap0)):null;
@@ -455,7 +491,7 @@ async function live(createEntries=true){
   for(const [key,value]of Object.entries(funnel.confirmation_blocks))dailyFunnel.confirmation_blocks[key]=(dailyFunnel.confirmation_blocks[key]||0)+Number(value);
   const meta={strategy_version:VERSION,engine:ENGINE,generated_at:iso(),baseline:!createEntries,funnel,daily_funnel:dailyFunnel,hourlyConfirmation,snapshot:liveStates};
   const {error}=await sb.from("mtf_state").upsert({
-    market:"crypto_live",last_processed_at:iso(),last_run_at:iso(),meta,updated_at:iso()
+    market:LIVE_MARKET,last_processed_at:iso(),last_run_at:iso(),meta:GATE_SHADOW?{...meta,source:"Gate Spot",signal_mode:"read_only"}:meta,updated_at:iso()
   },{onConflict:"market"});if(error)throw error;
   return{ready:true,baseline:!createEntries,created:created.length,created_signals:created,states:liveStates.length,funnel};
 }
