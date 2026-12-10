@@ -13,14 +13,16 @@ export class SQLiteStore {
   constructor(sql,transaction=fn=>fn()){this.sql=sql;this.transaction=transaction;}
   rows(sql,...bindings){return [...this.sql.exec(sql,...bindings)];}
   from(bucket){if(!allowed.has(bucket))throw Error('Unknown table');return new Query(this,bucket);}
-  readState(market){
+  snapshotRows(market){
+    return this.rows('SELECT record_key,value FROM mtf_records WHERE bucket=? ORDER BY record_key','snapshot:'+market);
+  }
+  readState(market,snapshotRows){
     const row=this.rows('SELECT value FROM mtf_records WHERE bucket=? AND record_key=?','mtf_state',JSON.stringify([market]))[0];
     if(!row)return null;
     const state=JSON.parse(row.value);
     if(state.meta?.__split_snapshot){
       delete state.meta.__split_snapshot;
-      state.meta.snapshot=this.rows('SELECT value FROM mtf_records WHERE bucket=? ORDER BY record_key','snapshot:'+market)
-        .map(x=>JSON.parse(x.value));
+      state.meta.snapshot=(snapshotRows??this.snapshotRows(market)).map(x=>JSON.parse(x.value));
       if(market==='regulated_live')state.meta.snapshot=state.meta.snapshot.map(x=>{
         const t=Number(x.t),age=t>0?Math.max(0,Date.now()-t):Infinity,fresh=x.ready===true&&age<=3600000;
         return {...x,quote_fresh_60m:fresh,quote_age_minutes:Number.isFinite(age)?Math.round(age/60000):null,
@@ -29,27 +31,27 @@ export class SQLiteStore {
     }
     return state;
   }
-  write(bucket,row,existingKey,insertOnly=false){
+  write(bucket,row,existingKey,insertOnly=false,snapshotRows){
     const copy=clone(row);
     if(bucket==='mtf_state'&&Array.isArray(copy.meta?.snapshot)){
-      const snapshotBucket='snapshot:'+copy.market,seen=new Set();
+      const snapshotBucket='snapshot:'+copy.market;
+      const old=new Map((snapshotRows??this.snapshotRows(copy.market)).map(x=>[x.record_key,x]));
       for(const [index,item] of copy.meta.snapshot.entries()){
         const snapshot=clone(item);
         // Clock-derived presentation fields change on reads, not on every storage write.
         if(copy.market==='regulated_live')for(const key of ['quote_age_minutes','quote_fresh_60m','stale_data'])delete snapshot[key];
         const key=String(index).padStart(6,'0')+':'+String(snapshot.market||'')+':'+String(snapshot.symbol);
-        seen.add(key);this.put(snapshotBucket,key,snapshot);
+        this.put(snapshotBucket,key,snapshot,false,{row:old.get(key)});old.delete(key);
       }
-      for(const old of this.rows('SELECT record_key FROM mtf_records WHERE bucket=?',snapshotBucket))
-        if(!seen.has(old.record_key))this.rows('DELETE FROM mtf_records WHERE bucket=? AND record_key=?',snapshotBucket,old.record_key);
+      for(const key of old.keys())this.rows('DELETE FROM mtf_records WHERE bucket=? AND record_key=?',snapshotBucket,key);
       delete copy.meta.snapshot;copy.meta.__split_snapshot=true;
     }
     const key=existingKey||JSON.stringify((keys[bucket]||['id']).map(x=>copy[x]));
     this.put(bucket,key,copy,insertOnly);return row;
   }
-  put(bucket,key,value,insertOnly=false){
+  put(bucket,key,value,insertOnly=false,known){
     const encoded=JSON.stringify(value);
-    const previous=this.rows('SELECT value FROM mtf_records WHERE bucket=? AND record_key=?',bucket,key)[0];
+    const previous=known?known.row:this.rows('SELECT value FROM mtf_records WHERE bucket=? AND record_key=?',bucket,key)[0];
     if(previous){
       if(insertOnly)throw Error('UNIQUE record identity');
       if(previous.value!==encoded)this.rows('UPDATE mtf_records SET value=? WHERE bucket=? AND record_key=?',encoded,bucket,key);
@@ -60,10 +62,15 @@ export class SQLiteStore {
       let data;
       if(name==='mtf_regulated_worker_state')data=this.readState('regulated_live');
       else if(name==='mtf_save_regulated_worker_state'){
-        const previous=this.readState('regulated_live'),lookup=new Map((previous?.meta?.snapshot||[]).map(x=>[x.market+':'+x.symbol,x]));
-        const row=clone(args.p_state),replaced=new Set(args.p_replaced);
-        row.meta.snapshot=row.meta.snapshot.map(x=>replaced.has(x.market+':'+x.symbol)?x:{...lookup.get(x.market+':'+x.symbol),...x});
-        this.transaction(()=>this.write('mtf_state',row));data={saved:true};
+        this.transaction(()=>{
+          const stored=this.snapshotRows('regulated_live');
+          const previous=this.readState('regulated_live',stored);
+          const lookup=new Map((previous?.meta?.snapshot||[]).map(x=>[x.market+':'+x.symbol,x]));
+          const row=clone(args.p_state),replaced=new Set(args.p_replaced);
+          if(row.market!=='regulated_live')throw Error('Invalid regulated worker state');
+          row.meta.snapshot=row.meta.snapshot.map(x=>replaced.has(x.market+':'+x.symbol)?x:{...lookup.get(x.market+':'+x.symbol),...x});
+          this.write('mtf_state',row,undefined,false,stored);
+        });data={saved:true};
       }else if(name==='mtf_prealert_inputs'){
         const live=this.readState('crypto_live'),regulated=this.readState('regulated_live'),structure=this.readState('crypto_structure'),previous=this.readState('prealert_live');
         const near=(live?.meta?.snapshot||[]).filter(x=>x.state==='NEAR'),symbols=new Set(near.map(x=>x.symbol));
