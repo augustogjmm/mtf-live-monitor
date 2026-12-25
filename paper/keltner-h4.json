@@ -35,22 +35,22 @@
   "approvedForLive": false,
   "automaticOrders": false,
   "startedAt": 1792348510415,
-  "updatedAt": 1798176538785,
+  "updatedAt": 1798205195750,
   "sleeves": {
     "BTCUSDT": {
       "cash": 1666.6666666666667,
       "position": null,
       "indicator": {
-        "ema20": 47545.69751120759,
-        "ema200": 51961.5188249135,
-        "atr": 1018.8588422322593,
-        "close": 49372.75,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 48009.559187179,
+        "ema200": 51924.48660640577,
+        "atr": 1027.7928282512848,
+        "close": 50343.18,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 49691.58,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 49432.81,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 0.02051216744569494,
       "status": "WAITING"
     },
@@ -58,16 +58,16 @@
       "cash": 1547.8265434006942,
       "position": null,
       "indicator": {
-        "ema20": 1532.513958451216,
-        "ema200": 1589.4238914301636,
-        "atr": 35.08545739227611,
-        "close": 1565,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 1543.7955986414715,
+        "ema200": 1589.5139388759167,
+        "atr": 35.67873622089112,
+        "close": 1610.17,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 1572.14,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 1583.52,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 0.7041481184623545,
       "status": "WAITING"
     },
@@ -75,16 +75,16 @@
       "cash": 1666.6666666666667,
       "position": null,
       "indicator": {
-        "ema20": 455.352435206173,
-        "ema200": 491.46707680311386,
-        "atr": 7.743815448273302,
-        "close": 465.7,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 457.96106374020064,
+        "ema200": 491.03522953590533,
+        "atr": 7.6765551569295285,
+        "close": 471.3,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 466.8,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 466.3,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 2.3395841197390164,
       "status": "WAITING"
     },
@@ -92,16 +92,16 @@
       "cash": 1597.467087737938,
       "position": null,
       "indicator": {
-        "ema20": 0.7835428188384053,
-        "ema200": 0.845371496826281,
-        "atr": 0.017024252716681627,
-        "close": 0.8107,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 0.7910330104323454,
+        "ema200": 0.8449597595558911,
+        "atr": 0.01664948320979181,
+        "close": 0.8302,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 0.8159,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 0.8141,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 1308.000927620498,
       "status": "WAITING"
     },
@@ -109,16 +109,16 @@
       "cash": 1666.6666666666667,
       "position": null,
       "indicator": {
-        "ema20": 0.1287719974012568,
-        "ema200": 0.13715142177210973,
-        "atr": 0.0037757373588587387,
-        "close": 0.1313,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 0.12948728131939616,
+        "ema200": 0.13706330669036204,
+        "atr": 0.003565304151260851,
+        "close": 0.133,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 0.1321,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 0.1305,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 7733.130019570444,
       "status": "WAITING"
     },
@@ -126,16 +126,16 @@
       "cash": 1666.6666666666667,
       "position": null,
       "indicator": {
-        "ema20": 42.20011328510158,
-        "ema200": 41.897485941743916,
-        "atr": 0.8778873529942957,
-        "close": 42.26,
-        "lastBar": 1798156800000,
-        "count": 1405
+        "ema20": 42.24920838077477,
+        "ema200": 41.90891316499594,
+        "atr": 0.8393518502858981,
+        "close": 42.39,
+        "lastBar": 1798185600000,
+        "count": 1407
       },
-      "lastDecisionBar": 1798156800000,
-      "lastQuote": 42.34,
-      "quoteAt": 1798176538785,
+      "lastDecisionBar": 1798185600000,
+      "lastQuote": 42.21,
+      "quoteAt": 1798205195750,
       "benchmarkQty": 28.73717113126506,
       "status": "WAITING"
     }
@@ -199,10 +199,10 @@
   "fees": 6.478445403215175,
   "peak": 10000,
   "maxObservedDrawdown": 0.018803970219470112,
-  "samples": 187,
-  "missedH4Decisions": 1338,
+  "samples": 188,
+  "missedH4Decisions": 1344,
   "equity": 9811.960297805299,
-  "benchmarkEquity": 6514.112976394412,
+  "benchmarkEquity": 6497.21059758373,
   "status": "COLLECTING",
   "engineHash": "0a9c224420ff068aa13410993cc96ed1ec67b37a69112b935a1efe369c27fe24",
   "source": "Public Binance spot market data (data-api.binance.vision); indicative last prices, not executable bid/ask or real fills"
